@@ -21,7 +21,7 @@ def classify(url):
                 time.sleep(2)
     return {"type": "error"}
 
-s = (ROOT / "data/lakes_meta.js").read_text()
+s = (ROOT / "data/wi/lakes_meta.js").read_text()
 lakes = json.loads(s[s.index("=") + 1:].rstrip().rstrip(";"))
 urls = sorted({r["ct"] for r in lakes if r.get("ct")})
 done = json.loads(OUT.read_text()) if OUT.exists() else {}

@@ -67,6 +67,9 @@ main{position:relative;min-height:0}
 .xbtn:hover,#detail .x:hover{background:#dfe4ea}
 #detail .x{position:absolute;right:10px;top:10px}
 .leaflet-top.leaflet-left .leaflet-control-zoom{margin-top:56px;margin-left:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-left:12px;flex:none}
+.seg button{border:0;background:#fff;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+.seg button.on{background:var(--accent);color:#fff;font-weight:600}
 .sidehd{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
 .sidehd b{font-size:15px}
 .mx{position:sticky;top:0;float:right;z-index:5;margin:-6px -8px 4px 8px}
@@ -168,10 +171,10 @@ html,body{overflow-x:hidden}
 </style>
 </head>
 <body>
-<div id="loading"><div style="font-size:18px;color:var(--ink)">Loading Wisconsin waters…</div><div id="loadmsg">Reading lake data</div></div>
+<div id="loading"><div style="font-size:18px;color:var(--ink)">Loading waters…</div><div id="loadmsg">Reading lake data</div></div>
 <div id="app">
   <header>
-    <h1>🎣 Wisconsin Fishing Map</h1><span class="count" id="count"></span><span class="sp"></span>
+    <h1>🎣 <span id="ttl">Wisconsin</span> Fishing Map</h1><div class="seg" id="stSwitch" role="group" aria-label="Choose state"><button data-st="wi">Wisconsin</button><button data-st="il">Illinois</button></div><span class="count" id="count"></span><span class="sp"></span>
     <button class="btn" id="btnSaved">★ Saved <span id="savedN"></span></button>
     <button class="btn" id="btnGuide">Angler guide</button>
     <button class="btn" id="btnAbout">Data &amp; sources</button>
@@ -241,24 +244,46 @@ html,body{overflow-x:hidden}
 <div id="modal"><div class="card" id="modalcard"></div></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="data/build_info.js"></script>
-<script src="data/lakes_meta.js"></script>
-<script src="data/trout_streams.js"></script>
-<script src="data/access.js"></script>
-<script src="data/trout_access.js"></script>
-<script src="data/regs.js"></script>
-<script src="data/lake_shapes.js"></script>
+<script>
+/* ---------- per-state configuration; ?state=il switches data set (default Wisconsin) ---------- */
+const STATES = {
+  wi:{name:'Wisconsin', bounds:[[42.4,-92.95],[47.1,-86.7]], admin1:'Wisconsin', town:'Eau Claire', inv:true, layers:true,
+      abund:{1:'Present',2:'Common',3:'Abundant'}, fishTitle:'Fish (DNR survey ratings)',
+      before:'You need a Wisconsin fishing license (<a target="_blank" rel="noopener" href="https://gowild.wi.gov/">gowild.wi.gov</a>). Seasons, size and bag limits differ by species and by water — check <a target="_blank" rel="noopener" href="https://dnr.wisconsin.gov/topic/fishing/regulations">DNR regulations</a> and each lake’s regulation link.',
+      abundHelp:'<h4>Abundance ratings (from the DNR)</h4><dl><dt>● Present · ●● Common · ●●● Abundant</dt><dd>How often surveys find that fish. “Present” can mean only a few; “Abundant” is where your odds are best.</dd></dl>',
+      noLanding:'No DNR-listed public landing found by name — check the DNR page or satellite view.',
+      links:r=>(r.rg_url?'<a target="_blank" rel="noopener" href="'+esc(r.rg_url)+'">Regulations for this lake ↗</a>':'<a target="_blank" rel="noopener" href="https://dnr.wisconsin.gov/topic/fishing/regulations">Regulations &amp; seasons ↗</a>')
+        +'<a target="_blank" rel="noopener" href="https://apps.dnr.wi.gov/lakes/lakepages/LakeDetail.aspx?wbic='+r.id+'">DNR lake page ↗</a>'
+        +'<a target="_blank" rel="noopener" href="https://apps.dnr.wi.gov/fishconsumptionadvisoryquery/">Fish-eating advisories ↗</a>'
+        +'<a target="_blank" rel="noopener" href="https://gowild.wi.gov/">Fishing license ↗</a>'},
+  il:{name:'Illinois', bounds:[[36.9,-91.55],[42.55,-87.45]], admin1:'Illinois', town:'Springfield', inv:false, layers:false,
+      abund:{1:'Poor',2:'Fair',3:'Good'}, fishTitle:'Fishing outlook (IDNR surveys)',
+      types:[['Reservoir','Reservoir / impoundment']],
+      before:'You need an Illinois fishing license (<a target="_blank" rel="noopener" href="https://dnr.illinois.gov/lpr/fishinglicensesfees.html">buy one from IDNR</a>). Seasons, size and bag limits are set statewide by species, with exceptions at some sites — see the <a target="_blank" rel="noopener" href="https://www.ifishillinois.org/site-documents/FishingDigest.pdf">Illinois Fishing Digest</a>.',
+      abundHelp:'<h4>Outlook ratings (from IDNR)</h4><dl><dt>● Poor · ●● Fair / Average · ●●● Good / Very Good / Excellent</dt><dd>IDNR biologists rate the fishing for each species after surveys. These are quality ratings, not counts. “Developing” and “Improving” are shown as Poor until the fishery builds.</dd></dl>',
+      noLanding:'No boat ramp listed by IDNR iFish for this water. Many small Illinois lakes allow only bank or carry-in fishing — check the iFish page.',
+      links:r=>'<a target="_blank" rel="noopener" href="https://www.ifishillinois.org/site-documents/FishingDigest.pdf">Regulations &amp; seasons ↗</a>'
+        +(r.ig?'<a target="_blank" rel="noopener" href="https://ifishillinois.org/Waterbodies/Details/'+r.ig+'">iFish page (IDNR) ↗</a>':'')
+        +'<a target="_blank" rel="noopener" href="https://ifishillinois.org/Pages/Resources/ConsumptionAdvisory">Fish-eating advisories ↗</a>'
+        +'<a target="_blank" rel="noopener" href="https://dnr.illinois.gov/lpr/fishinglicensesfees.html">Fishing license ↗</a>'}
+};
+const ST = new URLSearchParams(location.search).get('state')==='il' ? 'il' : 'wi', CFG = STATES[ST];
+document.title = CFG.name+' Fishing Map';
+['build_info','lakes_meta','trout_streams','access','trout_access','regs','lake_shapes'].forEach(f=>document.write('<script src="data/'+ST+'/'+f+'.js"><\/script>'));
+</script>
 <script>
 "use strict";
 /* ---------- constants ---------- */
 const FISH = {
   panfish:{label:'Panfish',note:'bluegill, crappie, perch, sunfish'},
   lmb:{label:'Largemouth bass'}, smb:{label:'Smallmouth bass'}, pike:{label:'Northern pike'},
-  walleye:{label:'Walleye'}, musky:{label:'Musky'}, trout:{label:'Trout'}, catfish:{label:'Catfish'}, sturgeon:{label:'Sturgeon'}
+  walleye:{label:'Walleye'}, musky:{label:'Musky'}, trout:{label:'Trout'}, catfish:{label:'Catfish'}, sturgeon:{label:'Sturgeon'},
+  saugeye:{label:'Saugeye'}, wbass:{label:'White / hybrid striped bass'}, bullhead:{label:'Bullhead'}
 };
-const ABUND = {1:'Present',2:'Common',3:'Abundant'};
+const ABUND = CFG.abund;
 const INV = {clp:'Curly-leaf pondweed',ewm:'Eurasian water-milfoil',hwm:'Hybrid water-milfoil',ssw:'Starry stonewort',efb:'European frogbit',whc:'Water hyacinth',wlt:'Water lettuce',yfh:'Yellow floating heart',bwn:'Brittle waternymph',jwd:'Java water dropwort',bwd:'Brazilian waterweed',pf:'Parrot feather',hyd:'Hydrilla'};
 const TYPES = [['Seepage','Seepage (no inlet/outlet)'],['Drainage','Drainage (stream in/out)'],['Spring','Spring-fed'],['Drained','Drained'],['flowage','Flowage / impoundment']];
+if (CFG.types) TYPES.splice(0,TYPES.length,...CFG.types);
 const TROUT = {1:{c:'#c2410c',w:3.2,l:'Class I — wild, self-sustaining trout'},2:{c:'#ea8a00',w:2.6,l:'Class II — some natural reproduction, stocking helps'},3:{c:'#7c6f64',w:2.2,l:'Class III — mostly stocked'}};
 const SCALE = ['#e4e1f2','#bcb6df','#9186c8','#6a52ad','#4a2689','#25104f'];   // light lavender → deep purple
 const MODES = {
@@ -280,7 +305,7 @@ let favs = {}; try{favs = JSON.parse(localStorage.getItem('wifm.fav')||'{}')}cat
 const saveFavs = () => localStorage.setItem('wifm.fav', JSON.stringify(favs));
 
 /* ---------- map ---------- */
-const WI_BOUNDS = L.latLngBounds([42.4,-92.95],[47.1,-86.7]);
+const WI_BOUNDS = L.latLngBounds(CFG.bounds[0],CFG.bounds[1]);
 const map = L.map('map',{zoomControl:true,minZoom:6,maxZoom:18,maxBounds:WI_BOUNDS.pad(.35),preferCanvas:true,zoomSnap:.5});
 map.fitBounds(WI_BOUNDS,{paddingTopLeft:[window.innerWidth>760?350:0,0]});
 const BASE = {
@@ -427,7 +452,7 @@ function renderDetail(r){
   const el = $('detail');
   const stat = (v,l,s) => '<div class="stat"><div class="v">'+v+'</div><div class="l">'+l+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';
   let h = '<div class="hd"><button class="x" aria-label="Close" onclick="closeDetail()">×</button><h3>'+esc(r.n)+'</h3><div class="sub">'
-    + (r.c?esc(r.c)+' County':'Wisconsin') + (r._flow?' · Flowage':'') + (r.t?' · '+esc(r.t)+' lake':'')
+    + (r.c?esc(r.c)+' County':CFG.name) + (r._flow?' · Flowage':'') + (r.t?' · '+esc(r.t)+(ST==='wi'?' lake':''):'')
     + ' <button class="star'+(favs[r.id]?' on':'')+'" id="star" title="Save to favorites" aria-label="Favorite">★</button></div></div><div class="bd">';
   h += '<div class="grid">'
     + stat(r.a!=null?fmt(r.a):'—','Acres', r.a!=null? (r.a<50?'small':r.a<500?'medium':r.a<5000?'large':'very large'):'')
@@ -436,7 +461,8 @@ function renderDetail(r){
     + '</div>';
   h += '<div class="sec">Conditions now <span class="muted" style="text-transform:none;letter-spacing:0">(live)</span></div><div id="cond"><div class="muted">Loading weather…</div></div>';
   // fish
-  h += '<div class="sec">Fish (DNR survey ratings)</div>';
+  if (r.lim) h += '<div class="hint" style="margin:-4px 0 8px">Limited data: this water is on the map from USGS outlines, but IDNR has not published fish ratings or depth for it.</div>';
+  h += '<div class="sec">'+CFG.fishTitle+'</div>';
   if (r._spp.length){
     for (const k of r._spp){
       const v = r._fish[k];
@@ -448,6 +474,8 @@ function renderDetail(r){
     for (const [k,v] of Object.entries(r.ds)) h += '<span class="tag">'+FISH[k].label+': '+esc(v)+'</span>';
     h += '</div>';
   }
+  if (r.zm||r.ts||r.ff) h += '<div style="margin-top:8px">'+(r.zm?'<span class="tag">Zebra mussels present</span>':'')+(r.ts?'<span class="tag">Trout stocking</span>':'')+(r.ff?'<span class="tag">Family friendly</span>':'')+'</div>';
+  if (r.fo) h += '<details class="regd"><summary>Survey notes by species ('+r.fo.length+')</summary>'+r.fo.map(x=>'<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>'+esc(x[0])+'</b> <span class="muted">· '+esc(x[1])+'</span><div class="hint" style="margin-top:2px">'+esc(x[2])+'</div></div>').join('')+(r.hx?'<div class="hint" style="margin-top:8px"><b>Fishery history:</b> '+esc(r.hx)+'</div>':'')+'</details>';
   if (r.tc) h += '<div style="margin-top:6px"><span class="tag">Trout water: '+esc(r.tc.replace('CLASS','Class'))+'</span></div>';
   // bottom
   if (r.b){
@@ -455,8 +483,10 @@ function renderDetail(r){
     h += '<div class="sec">Bottom &amp; vegetation clues</div><div class="bar">'+Object.entries(r.b).filter(([k,v])=>v>0).map(([k,v])=>'<div style="width:'+v+'%;background:'+(C[k]||'#999')+'" title="'+k+' '+v+'%"></div>').join('')+'</div>'
       + '<div class="legend-s">'+Object.entries(r.b).filter(([k,v])=>v>0).map(([k,v])=>'<span><i style="background:'+(C[k]||'#999')+'"></i>'+k+' '+v+'%</span>').join('')+'</div>'
       + '<div class="hint" style="margin-top:4px">Muck = soft bottom, where rooted weeds usually grow. Statewide plant-survey data isn’t available.</div>';
-  } else h += '<div class="sec">Bottom &amp; vegetation</div><div class="muted">Not published for this water.</div>';
+  } else if (ST==='wi') h += '<div class="sec">Bottom &amp; vegetation</div><div class="muted">Not published for this water.</div>';
   // regulations (DNR per-lake summary, scraped)
+  if (ST==='il') h += '<details class="regd"><summary>Regulations</summary><div class="muted">'+(r.rt?esc(r.rt):'Statewide fishing regulations apply.')+'</div><div class="hint" style="margin-top:4px">Size and bag limits are set statewide by species, with exceptions at some sites. Confirm in the <a target="_blank" rel="noopener" href="https://www.ifishillinois.org/site-documents/FishingDigest.pdf">Illinois Fishing Digest ↗</a> before keeping fish.</div></details>';
+  else {
   const RS = (r.rs!=null && window.WI_REGS) ? window.WI_REGS[r.rs] : null;
   h += '<details class="regd"><summary>Regulations (seasons, size &amp; bag limits)</summary>';
   if (RS && RS.r.length){
@@ -468,18 +498,21 @@ function renderDetail(r){
       + (other.length ? '<details><summary>Other species ('+other.length+')</summary><table class="regt">'+other.map(row).join('')+'</table></details>' : '');
   } else h += '<div class="muted">'+(r.rg_url?'No inland-lake rule table for this water (it may be a river, Great Lakes or border water).':'No regulation summary found.')+'</div>';
   h += '<div class="hint" style="margin-top:4px">DNR’s interpretive summary of inland-lake rules (current season dates as published). Always confirm on the <a target="_blank" rel="noopener" href="'+esc(r.rg_url||'https://dnr.wisconsin.gov/topic/fishing/regulations')+'">DNR regulations page ↗</a> before keeping fish.</div></details>';
+  }
   // invasive plants
+  if (CFG.inv){
   h += '<details class="regd"><summary>Invasive aquatic plants'+(r.iv?' ('+r.iv.length+')':' (none on record)')+'</summary>';
   if (r.iv){
     h += r.iv.map(([c,st,yr])=>'<div class="fish"><span>'+esc(INV[c]||c)+'</span><span class="muted">'+(st==='V'?'confirmed':'no longer observed')+(yr?' · first recorded '+yr:'')+'</span></div>').join('');
   } else h += '<div class="muted">None on record.</div>';
   h += '<div class="hint" style="margin-top:4px">Lake-level DNR records only: they show a plant has been found in this lake, not where the weeds are now. Weed beds move from year to year. “None on record” can also mean the lake hasn’t been surveyed.</div></details>';
+  }
   // access
   h += '<details class="regd"><summary>Public boat access'+(r.ld?' ('+r.ld.length+')':' (none found)')+'</summary>';
   if (r.ld){
     h += r.ld.slice(0,6).map(l=>'<div class="fish"><span>'+esc(l[0])+'</span><span class="muted">'+esc(l[1].toLowerCase())+(l[2]?' · '+esc(String(l[2]).toLowerCase()):'')+'</span></div>').join('');
     if(r.ld.length>6) h += '<div class="hint">+'+(r.ld.length-6)+' more</div>';
-  } else h += '<div class="muted">No DNR-listed public landing found by name — check the DNR page or satellite view.</div>';
+  } else h += '<div class="muted">'+CFG.noLanding+'</div>';
   if (r.pk) h += '<div class="hint" style="margin-top:6px">'+r.pk+' public land or park within 1,000 ft of the lake.</div>';
   h += '</details>';
   // depth contour map: inline PDFs are framed, images get a zoomable viewer, download-only files get a link
@@ -497,13 +530,10 @@ function renderDetail(r){
   // links
   h += '<div class="sec">Plan your trip</div><div class="links">'
     + '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+r.la+','+r.lo+'">Directions ↗</a>'
-    + (r.rg_url?'<a target="_blank" rel="noopener" href="'+esc(r.rg_url)+'">Regulations for this lake ↗</a>':'<a target="_blank" rel="noopener" href="https://dnr.wisconsin.gov/topic/fishing/regulations">Regulations &amp; seasons ↗</a>')
-    + '<a target="_blank" rel="noopener" href="https://apps.dnr.wi.gov/lakes/lakepages/LakeDetail.aspx?wbic='+r.id+'">DNR lake page ↗</a>'
-    + '<a target="_blank" rel="noopener" href="https://apps.dnr.wi.gov/fishconsumptionadvisoryquery/">Fish-eating advisories ↗</a>'
-    + '<a target="_blank" rel="noopener" href="https://gowild.wi.gov/">Fishing license ↗</a></div>';
+    + CFG.links(r) + '</div>';
   h += '<div class="sec">My notes</div><textarea id="note" placeholder="Where you fished, what worked, what you caught…">'+esc((favs[r.id]||{}).note||'')+'</textarea>'
     + '<div class="hint">Saved in this browser only. Typing a note saves the lake to your ★ list.</div>';
-  h += '<div class="hint" style="margin-top:12px">WBIC '+r.id+' · Always check current regulations — size/bag limits are set per water.</div></div>';
+  h += '<div class="hint" style="margin-top:12px">'+(ST==='wi'?'WBIC '+r.id+' · ':'')+'Always check current regulations — size/bag limits are set per water.</div></div>';
   el.classList.remove('wide'); el.innerHTML = h; el.classList.add('open'); el.scrollTop = 0;
   if (r.ct && r.ctt!=='d'){
     if (r.ctt==='i') wireImg('ctImgP');
@@ -569,7 +599,7 @@ function toggleFav(r){
 
 /* ---------- sidebar UI ---------- */
 function buildChips(){
-  $('fishChips').innerHTML = Object.entries(FISH).map(([k,v])=>'<label class="chip"><input type="checkbox" data-fish="'+k+'"> '+v.label+'</label>').join('');
+  $('fishChips').innerHTML = Object.entries(FISH).filter(([k])=>LAKES.some(r=>r._fish[k])).map(([k,v])=>'<label class="chip"><input type="checkbox" data-fish="'+k+'"> '+v.label+'</label>').join('');
   $('typeChips').innerHTML = TYPES.map(([k,l])=>'<label class="chip" title="'+l+'"><input type="checkbox" data-type="'+k+'"> '+l.split(' (')[0]+'</label>').join('');
   const counties = [...new Set(LAKES.map(r=>r.c).filter(Boolean))].sort();
   $('county').innerHTML += counties.map(c=>'<option>'+esc(c)+'</option>').join('');
@@ -634,8 +664,8 @@ $('nearQ').addEventListener('input',debounce(async e=>{
   if(v.length<2){ box.style.display='none'; return; }
   try{
     const d = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(v)+'&count=30&language=en&countryCode=US')).json();
-    const hits = (d.results||[]).filter(x=>x.admin1==='Wisconsin').slice(0,8);
-    box.innerHTML = hits.length ? hits.map((x,i)=>'<div data-i="'+i+'">'+esc(x.name)+' <small>'+esc(x.admin2||'')+'</small></div>').join('') : '<div class="muted">No Wisconsin place found</div>';
+    const hits = (d.results||[]).filter(x=>x.admin1===CFG.admin1).slice(0,8);
+    box.innerHTML = hits.length ? hits.map((x,i)=>'<div data-i="'+i+'">'+esc(x.name)+' <small>'+esc(x.admin2||'')+'</small></div>').join('') : '<div class="muted">No '+CFG.name+' place found</div>';
     box.style.display='block';
     box.querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>{ const x=hits[+el.dataset.i]; box.style.display='none'; $('nearQ').value=x.name+(x.admin2?', '+x.admin2:''); setNear(x.latitude,x.longitude,x.name); });
   }catch(err){ box.innerHTML='<div class="muted">Place search unavailable ('+esc(err.message)+'). Try “Pick on map”.</div>'; box.style.display='block'; }
@@ -749,12 +779,12 @@ $('btnGuide').onclick = ()=>openModal(`
 <dt>Largemouth bass</dt><dd>Lives in warm, weedy, shallow water. Fights hard; most are released.</dd>
 <dt>Smallmouth bass</dt><dd>Prefers cooler, clearer water with rock and gravel, in lakes and rivers.</dd>
 <dt>Northern pike</dt><dd>Long, toothy and aggressive. Found around weeds and bays. Good eating but bony.</dd>
-<dt>Walleye</dt><dd>Wisconsin’s favorite eating fish. Feeds mostly at dawn, dusk and night; hangs around rocky points and drop-offs.</dd>
+<dt>Walleye</dt><dd>A favorite eating fish across the Midwest. Feeds mostly at dawn, dusk and night; hangs around rocky points and drop-offs.</dd>
 <dt>Musky</dt><dd>The “fish of 10,000 casts” — large, rare and the ultimate trophy. Usually caught and released.</dd>
 <dt>Trout</dt><dd>Need cold, clean water. Mostly found in spring-fed streams and a few small lakes.</dd>
 <dt>Sturgeon</dt><dd>Huge, ancient fish, mainly in the Winnebago system and big rivers. Tightly regulated seasons.</dd>
 </dl>
-<h4>Abundance ratings (from the DNR)</h4><dl><dt>● Present · ●● Common · ●●● Abundant</dt><dd>How often surveys find that fish. “Present” can mean only a few; “Abundant” is where your odds are best.</dd></dl>
+${CFG.abundHelp}
 <h4>Water terms</h4><dl>
 <dt>Max / mean depth</dt><dd>The deepest spot vs. the average. Deeper lakes (30+ ft) can hold cold-water fish like trout and walleye in summer; shallow lakes warm up and suit panfish and bass.</dd>
 <dt>Clarity (Secchi)</dt><dd>How many feet down you can see. Clearer lakes usually have smallmouth and walleye; green, stained lakes often have big panfish and bass. Here it is a <b>satellite estimate</b>, not a field measurement.</dd>
@@ -766,12 +796,22 @@ $('btnGuide').onclick = ()=>openModal(`
 <dt>Thermocline</dt><dd>In summer, deep lakes split into warm top water and cold bottom water. Many fish sit near the boundary.</dd>
 <dt>Winterkill</dt><dd>Shallow lakes can run out of oxygen under ice and lose their fish.</dd>
 <dt>Bottom type</dt><dd>Sand and gravel are firm; rock is boulders; muck is soft and usually weedy.</dd></dl>
-<h4>Trout stream classes (DNR)</h4><dl>
+${ST==='wi'?`<h4>Trout stream classes (DNR)</h4><dl>
 <dt>Class I</dt><dd>High-quality wild trout streams that reproduce on their own. The best.</dd>
 <dt>Class II</dt><dd>Some natural reproduction; stocking may be needed to keep good fishing.</dd>
-<dt>Class III</dt><dd>Little natural reproduction; fishing depends on stocking.</dd></dl>
-<h4>Before you go</h4><p>You need a Wisconsin fishing license (<a target="_blank" rel="noopener" href="https://gowild.wi.gov/">gowild.wi.gov</a>). Seasons, size and bag limits differ by species and by water — check <a target="_blank" rel="noopener" href="https://dnr.wisconsin.gov/topic/fishing/regulations">DNR regulations</a> and each lake’s regulation link.</p>`);
-$('btnAbout').onclick = ()=>openModal(`
+<dt>Class III</dt><dd>Little natural reproduction; fishing depends on stocking.</dd></dl>`:''}
+<h4>Before you go</h4><p>${CFG.before}</p>`);
+const ABOUT_IL = () => `<h2>Data &amp; sources — Illinois</h2><p class="muted">Built ${esc(window.WI_BUILD.built)} · ${fmt(window.WI_BUILD.lakes)} named waters · ${fmt(window.WI_BUILD.detailed)} with IDNR fishing details · ${fmt(window.WI_BUILD.boat)} with a boat ramp.</p>
+<ul><li><b>Lake outlines &amp; names:</b> USGS National Hydrography Dataset (named lakes and reservoirs of about 10 acres or more) plus points for smaller IDNR-managed waters.</li>
+<li><b>Fish outlook, acres, ramps, amenities, regulations notes, depth-contour maps:</b> IDNR <a target="_blank" rel="noopener" href="https://ifishillinois.org/Waterbodies/LakesAndReservoirs">iFish Illinois</a> lake pages (about 400 waters).</li>
+<li><b>Depth:</b> parsed from the iFish descriptions, plus the IDNR Lake Depth and Capacity survey layer (44 lakes).</li>
+<li><b>Counties:</b> US Census. <b>Live weather:</b> Open-Meteo. <b>Basemaps:</b> Esri.</li></ul>
+<h4>Known gaps (Illinois)</h4>
+<ul><li>Only about a third of the waters have IDNR fish ratings and about one in six has a depth. The rest show a “limited data” note.</li>
+<li>No water-clarity, invasive-plant, trout-stream or public boat-ramp location data for Illinois (iFish only says whether a ramp exists). Zebra-mussel status is shown where iFish lists it.</li>
+<li>Rivers, streams and most of Lake Michigan are not included yet.</li>
+<li>Fish ratings are IDNR quality ratings from the survey year in the notes, not live catch reports.</li></ul>`;
+$('btnAbout').onclick = ()=>ST==='il' ? openModal(ABOUT_IL()) : openModal(`
 <h2>Data &amp; sources</h2><p class="muted">Built ${esc(window.WI_BUILD.built)} · ${fmt(window.WI_BUILD.lakes)} named lakes &amp; flowages · ${fmt(window.WI_BUILD.trout_streams)} trout streams · ${fmt(window.WI_BUILD.boat)} boat access sites · ${fmt(window.WI_BUILD.shore)} shore-fishing sites.</p>
 <ul>
 <li><b>Lake outlines &amp; names:</b> Wisconsin DNR 24K Hydrography (named open-water features).</li>
@@ -793,6 +833,12 @@ $('btnAbout').onclick = ()=>openModal(`
 <li>Data is a snapshot from the build date; re-run <code>scripts/build_data.py</code> to refresh.</li></ul>`);
 
 /* ---------- boot ---------- */
+$('ttl').textContent = CFG.name;
+document.querySelectorAll('#stSwitch button').forEach(b=>{ b.classList.toggle('on', b.dataset.st===ST); b.onclick=()=>{ if(b.dataset.st!==ST) location.href = location.pathname + (b.dataset.st==='wi'?'':'?state='+b.dataset.st); }; });
+$('nearQ').placeholder = 'Town or city, e.g. '+CFG.town;
+$('minAbund').innerHTML = Object.entries(ABUND).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('');
+if (!CFG.layers){ const lb = document.querySelector('.layerbox'); lb.previousElementSibling.style.display='none'; lb.style.display='none'; }
+if (!CFG.inv) $('fNoInv').parentElement.style.display='none';
 buildChips(); renderLegend(); renderFavs();
 if (window.innerWidth<=760) $('side').classList.add('hidden');
 refreshLakes();

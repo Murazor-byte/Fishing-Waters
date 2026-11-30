@@ -1,6 +1,6 @@
 """Merge all raw downloads into compact JS data files for index.html.
 
-Outputs (data/*.js; loaded with plain <script> tags so index.html also works from file://):
+Outputs (data/wi/*.js; loaded with plain <script> tags so index.html also works from file://):
   lakes_meta.js   window.WI_LAKES   one record per named lake/flowage (attributes only)
   lake_shapes.js  window.WI_SHAPES  {wbic: [polygon, ...]}  polygon = [ring, ...], ring = [[lng,lat],...]
   trout_streams.js window.WI_TROUT  GeoJSON of classified trout streams (merged per stream)
@@ -11,7 +11,7 @@ import json, math, pathlib, re, collections, datetime
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data/raw"
-OUT = ROOT / "data"
+OUT = ROOT / "data/wi"
 
 def jload(name):
     return json.loads((RAW / name).read_text())

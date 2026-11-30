@@ -40,7 +40,7 @@ def work(item):
         with OUT.open("a") as f: f.write(json.dumps(rec) + "\n")
 
 if __name__ == "__main__":
-    s = (ROOT / "data/lakes_meta.js").read_text()
+    s = (ROOT / "data/wi/lakes_meta.js").read_text()
     lakes = json.loads(s[s.index("=") + 1:].rstrip().rstrip(";"))
     items = [(r["id"], r["rg_url"]) for r in lakes if r.get("rg_url")]
     done = set()

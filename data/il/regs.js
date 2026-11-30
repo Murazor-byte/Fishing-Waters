@@ -1,0 +1,1 @@
+window.WI_REGS=[];
