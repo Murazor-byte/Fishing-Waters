@@ -461,18 +461,19 @@ function renderDetail(r){
   } else h += '<div class="muted">'+(r.rg_url?'No inland-lake rule table for this water (it may be a river, Great Lakes or border water).':'No regulation summary found.')+'</div>';
   h += '<div class="hint" style="margin-top:4px">DNR’s interpretive summary of inland-lake rules (current season dates as published). Always confirm on the <a target="_blank" rel="noopener" href="'+esc(r.rg_url||'https://dnr.wisconsin.gov/topic/fishing/regulations')+'">DNR regulations page ↗</a> before keeping fish.</div></details>';
   // invasive plants
-  h += '<div class="sec">Invasive aquatic plants</div>';
+  h += '<details class="regd"><summary>Invasive aquatic plants'+(r.iv?' ('+r.iv.length+')':' (none on record)')+'</summary>';
   if (r.iv){
     h += r.iv.map(([c,st,yr])=>'<div class="fish"><span>'+esc(INV[c]||c)+'</span><span class="muted">'+(st==='V'?'confirmed':'no longer observed')+(yr?' · first recorded '+yr:'')+'</span></div>').join('');
   } else h += '<div class="muted">None on record.</div>';
-  h += '<div class="hint" style="margin-top:4px">Lake-level DNR records only: they show a plant has been found in this lake, not where the weeds are now. Weed beds move from year to year. “None on record” can also mean the lake hasn’t been surveyed.</div>';
+  h += '<div class="hint" style="margin-top:4px">Lake-level DNR records only: they show a plant has been found in this lake, not where the weeds are now. Weed beds move from year to year. “None on record” can also mean the lake hasn’t been surveyed.</div></details>';
   // access
-  h += '<div class="sec">Public boat access</div>';
+  h += '<details class="regd"><summary>Public boat access'+(r.ld?' ('+r.ld.length+')':' (none found)')+'</summary>';
   if (r.ld){
     h += r.ld.slice(0,6).map(l=>'<div class="fish"><span>'+esc(l[0])+'</span><span class="muted">'+esc(l[1].toLowerCase())+(l[2]?' · '+esc(String(l[2]).toLowerCase()):'')+'</span></div>').join('');
     if(r.ld.length>6) h += '<div class="hint">+'+(r.ld.length-6)+' more</div>';
   } else h += '<div class="muted">No DNR-listed public landing found by name — check the DNR page or satellite view.</div>';
   if (r.pk) h += '<div class="hint" style="margin-top:6px">'+r.pk+' public land or park within 1,000 ft of the lake.</div>';
+  h += '</details>';
   // depth contour map: inline PDFs are framed, images get a zoomable viewer, download-only files get a link
   if (r.ct){
     const link = '<a target="_blank" rel="noopener" href="'+esc(r.ct)+'" style="color:var(--accent);text-decoration:none">'+(r.ctt==='d'?'Download the contour map ↗':'Open in new tab ↗')+'</a>';
