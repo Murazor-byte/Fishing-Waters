@@ -1,0 +1,5 @@
+data/raw/
+__pycache__/
+*.pyc
+t_*.html
+test_tmp*.html
