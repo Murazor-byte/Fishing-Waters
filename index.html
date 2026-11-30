@@ -63,7 +63,14 @@ main{position:relative;min-height:0}
 #detail .hd{padding:14px 16px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
 #detail h3{margin:0 28px 2px 0;font-size:19px}
 #detail .sub{color:var(--muted)}
-#detail .x{position:absolute;right:10px;top:10px;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--muted)}
+.xbtn,#detail .x{border:0;background:#eef1f5;border-radius:50%;width:34px;height:34px;font-size:22px;line-height:1;cursor:pointer;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none}
+.xbtn:hover,#detail .x:hover{background:#dfe4ea}
+#detail .x{position:absolute;right:10px;top:10px}
+.leaflet-top.leaflet-left .leaflet-control-zoom{margin-top:56px;margin-left:10px}
+.sidehd{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.sidehd b{font-size:15px}
+.mx{position:sticky;top:0;float:right;z-index:5;margin:-6px -8px 4px 8px}
+@media (max-width:760px){.xbtn,#detail .x{width:42px;height:42px;font-size:26px}}
 #detail .bd{padding:12px 16px 18px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .stat{border:1px solid var(--line);border-radius:8px;padding:7px 9px}
@@ -173,6 +180,7 @@ html,body{overflow-x:hidden}
     <div id="map"></div>
 
     <aside id="side">
+      <div class="sidehd"><b>Filters</b><button class="xbtn" id="sideClose" aria-label="Close filters" title="Close filters">×</button></div>
       <div class="scroll">
         <h2>Find a water</h2>
         <div class="search"><input id="q" type="search" placeholder="Search lakes by name…" autocomplete="off"><div id="sres" class="sugg"></div></div>
@@ -584,6 +592,7 @@ $('reset').onclick = ()=>{
   $('minAbund').value='1'; $('county').value=''; $('nearQ').value=''; clearNear(false); refreshLakes();
 };
 $('sidetoggle').onclick = ()=>$('side').classList.toggle('hidden');
+$('sideClose').onclick = ()=>$('side').classList.add('hidden');
 
 function renderFavs(){
   const ids = Object.keys(favs).map(Number).filter(id=>BYID.has(id)).sort((a,b)=>favs[b].ts-favs[a].ts);
@@ -711,7 +720,7 @@ $('lyBoat').onchange = e=>{ e.target.checked ? boatLayer.addTo(map) : map.remove
 $('lyShore').onchange = e=>{ e.target.checked ? shoreLayer.addTo(map) : map.removeLayer(shoreLayer); restack(); };
 
 /* ---------- modals ---------- */
-function openModal(html){ $('modalcard').innerHTML = html+'<p style="text-align:right"><button class="btn primary" onclick="closeModal()">Close</button></p>'; $('modal').classList.add('open'); }
+function openModal(html){ $('modalcard').innerHTML = '<button class="xbtn mx" onclick="closeModal()" aria-label="Close" title="Close">×</button>'+html+'<p style="text-align:right"><button class="btn primary" onclick="closeModal()">Close</button></p>'; $('modal').classList.add('open'); }
 function imgViewer(r,id){
   return '<div class="imgbar"><button class="btn" data-z="-" data-for="'+id+'">−</button><button class="btn" data-z="+" data-for="'+id+'">+</button><button class="btn" data-z="0" data-for="'+id+'">Fit</button></div>'
     + '<div class="imgbox" id="'+id+'"><img alt="Depth contour map for '+esc(r.n)+'" src="'+esc(r.ct)+'" style="width:100%"></div>';
@@ -725,7 +734,7 @@ function wireImg(id){
 }
 function openContour(r){
   const m = $('modalcard'); m.classList.add('big');
-  m.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px"><b>'+esc(r.n)+' — depth contour map</b><span><a target="_blank" rel="noopener" href="'+esc(r.ct)+'" style="color:var(--accent);margin-right:12px">Open in new tab ↗</a><button class="btn primary" onclick="closeModal()">Close</button></span></div>'
+  m.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px"><b>'+esc(r.n)+' — depth contour map</b><span><a target="_blank" rel="noopener" href="'+esc(r.ct)+'" style="color:var(--accent);margin-right:12px">Open in new tab ↗</a><button class="xbtn" onclick="closeModal()" aria-label="Close" title="Close">×</button></span></div>'
     + (r.ctt==='i' ? imgViewer(r,'ctImgM') : '<iframe title="Depth contour map" src="'+esc(r.ct)+'#view=Fit" style="width:100%;height:calc(100% - 44px);border:0;background:#f3f4f6"></iframe>');
   $('modal').classList.add('open');
   if (r.ctt==='i') wireImg('ctImgM');
