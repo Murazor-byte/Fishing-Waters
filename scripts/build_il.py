@@ -106,9 +106,29 @@ for k, lst in cands.items():
     r["_w"] = lst[0][0]; matched += 1; used.add(lst[0][0]["guid"])
     extra += [t[0] for t in lst[1:]]
 print(matched, "iFish waters matched to outlines;", len(extra), "kept as points")
+extra_nhd = jl("il_nhd_extra.json") if (RAW / "il_nhd_extra.json").exists() else {}
+named = [(r["_poly"], r["_bb"]) for r in recs]
+def pick_outline(w):
+    """NHD polygon at an iFish point that is not already one of the named lakes on the map."""
+    best = None
+    for f in extra_nhd.get(w["guid"], []):
+        polys = [[q for q in (rnd(q) for q in pl) if q] for pl in polys_of(f["geometry"])]; polys = [pl for pl in polys if pl]
+        if not polys: continue
+        ac = (f["properties"].get("AREASQKM") or 0) * 247.105
+        if w["acres"] and ac and not (0.33 <= ac / w["acres"] <= 3): continue   # a neighbour, not this water
+        bb = bbox(polys); cx, cy, _ = ring_c(max(polys, key=lambda pl: ring_c(pl[0])[2])[0])
+        if any(inside(cx, cy, np_, nb) for np_, nb in named): continue
+        hit = inside(w["lo"], w["la"], polys, bb)
+        d = 0 if hit else hav_km(cy, cx, w["la"], w["lo"])
+        if best is None or d < best[0]: best = (d, polys, bb)
+    return best
+gained = 0
 for w in extra:
+    o = pick_outline(w) if "la" in w else None
+    if o: gained += 1
     recs.append({"id": hid("ifish" + w["guid"]), "n": w["name"], "la": round(w.get("la", 40), 5), "lo": round(w.get("lo", -89), 5), "a": round(w["acres"]) if w["acres"] else None,
-                 "w": "lake", "_w": w, "_poly": None, "_bb": None})
+                 "w": "lake", "_w": w, "_poly": o[1] if o else None, "_bb": o[2] if o else None})
+print(gained, "of", len(extra), "point-only iFish waters got an outline")
 
 # ---------------------------------------------------------------- finish records
 out, ids = [], set()

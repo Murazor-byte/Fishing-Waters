@@ -401,9 +401,10 @@ function refreshLakes(){
   const vis = new Set(visible.map(r=>r.id));
   const zoomedIn = map.getZoom() >= POLY_ZOOM;
   // dots
-  for (const [id,m] of dots){ if(!vis.has(id) || zoomedIn){ dotGroup.removeLayer(m); } }
-  if (!zoomedIn){
+  for (const [id,m] of dots){ if(!vis.has(id) || (zoomedIn && SHAPES[id])){ dotGroup.removeLayer(m); } }
+  {
     for (const r of visible){
+      if (zoomedIn && SHAPES[r.id]) continue;   // outlined waters switch to their polygon when zoomed in
       let m = dots.get(r.id); if(!m){ m = mkDot(r); dots.set(r.id,m); }
       m.setStyle({fillColor:colorOf(r),color:favs[r.id]?'#e0a100':'#111',weight:favs[r.id]?3.5:1.5,fillOpacity:1});
       if(!dotGroup.hasLayer(m)) dotGroup.addLayer(m);
