@@ -345,8 +345,14 @@ function colorOf(r){
 function radiusOf(r){ return Math.max(2.5, Math.min(8, 1.8 + Math.sqrt(r.a||8)/4.5)); }
 
 /* ---------- filtering ---------- */
+// With any filter on, waters that have no fish species recorded are never returned.
+// (Name search and "Favorites only" don't count as filters, so you can still look up or open any water.)
+let needFish = false;
+const filtersOn = () => flt.fish.size>0 || flt.a.some(v=>v!=null) || flt.d.some(v=>v!=null) || flt.c.some(v=>v!=null)
+  || flt.types.size>0 || !!flt.county || flt.landing || flt.noInv || !!near;
 function passes(r){
   if (flt.q && !r._nm.includes(flt.q)) return false;
+  if (needFish && !r._spp.length && !(flt.fav && favs[r.id])) return false;
   for (const k of flt.fish){ if ((r._fish[k]||0) < flt.minAbund) return false; }
   const rng = (v,[lo,hi]) => !((lo!=null && (v==null||v<lo)) || (hi!=null && (v==null||v>hi)));
   if (!rng(r.a,flt.a) || !rng(r.d,flt.d) || !rng(r.cl,flt.c)) return false;
@@ -390,6 +396,7 @@ function mkPoly(r){
   return p;
 }
 function refreshLakes(){
+  needFish = filtersOn();
   visible = LAKES.filter(passes);
   const vis = new Set(visible.map(r=>r.id));
   const zoomedIn = map.getZoom() >= POLY_ZOOM;
@@ -416,7 +423,7 @@ function refreshLakes(){
   }
   drawSelection(); restack();
   $('count').textContent = visible.length.toLocaleString()+' of '+LAKES.length.toLocaleString()+' waters';
-  $('shown').textContent = visible.length.toLocaleString()+' match';
+  $('shown').textContent = visible.length.toLocaleString()+' match'+(needFish?' · waters with no fish data hidden':'');
   renderLegend();
 }
 map.on('moveend zoomend', debounce(refreshLakes,120));
